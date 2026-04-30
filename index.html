@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="km">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Siem Reap · Trip Planner with Google Maps</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=DM+Mono:wght@300;400;500&family=Noto+Serif+Khmer:wght@400;600;700&display=swap"
+        rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+    <style>
+        :root {
+            --bg: #0e0a06;
+            --bg-soft: #1a130b;
+            --paper: #f3ead8;
+            --paper-warm: #ebdfc4;
+            --ink: #2a1f12;
+            --gold: #c9a05c;
+            --gold-bright: #e8c789;
+            --rust: #8b3a1f;
+            --jade: #4a6b4a;
+            --line: rgba(201, 160, 92, 0.25);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            background: var(--bg);
+            color: var(--paper);
+            font-family: 'Cormorant Garamond', 'Noto Serif Khmer', serif;
+            font-size: 17px;
+            line-height: 1.5;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background-image:
+                radial-gradient(circle at 20% 30%, rgba(201, 160, 92, 0.08), transparent 50%),
+                radial-gradient(circle at 80% 70%, rgba(139, 58, 31, 0.06), transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        header {
+            position: relative;
+            z-index: 10;
+            padding: 1.5rem 3rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--line);
+            background: rgba(14, 10, 6, 0.85);
+            backdrop-filter: blur(8px);
+        }
+
+        .logo {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: var(--gold-bright);
+        }
+
+        .logo span {
+            font-style: italic;
+            color: var(--paper);
+            opacity: 0.7;
+        }
+
+        nav {
+            display: flex;
+            gap: 2rem;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+        }
+
+        nav a {
+            color: var(--paper);
+            text-decoration: none;
+            opacity: 0.7;
+            transition: all 0.3s;
+        }
+
+        nav a:hover {
+            opacity: 1;
+            color: var(--gold-bright);
+        }
+
+        .hero {
+            padding: 4rem 3rem 3rem;
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 4rem;
+            align-items: center;
+            z-index: 1;
+            position: relative;
+        }
+
+        .hero-text h1 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: clamp(3rem, 6vw, 5.5rem);
+            font-weight: 500;
+            line-height: 0.95;
+            margin-bottom: 1.5rem;
+        }
+
+        .hero-text h1 em {
+            font-weight: 400;
+            color: var(--gold-bright);
+            display: block;
+            font-size: 0.85em;
+        }
+
+        .kh-title {
+            font-family: 'Noto Serif Khmer', serif;
+            font-size: 1.3rem;
+            color: var(--gold);
+            margin-bottom: 1.5rem;
+        }
+
+        .hero-text p {
+            font-size: 1.1rem;
+            opacity: 0.8;
+            max-width: 480px;
+            margin-bottom: 2rem;
+        }
+
+        .hero-meta {
+            display: flex;
+            gap: 2.5rem;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.18em;
+            opacity: 0.6;
+        }
+
+        .hero-meta span strong {
+            display: block;
+            color: var(--gold-bright);
+            font-size: 1.4rem;
+            font-family: 'Cormorant Garamond', serif;
+            margin-top: 0.3rem;
+            font-weight: 600;
+        }
+
+        .hero-visual {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .compass {
+            width: 100%;
+            max-width: 380px;
+            aspect-ratio: 1;
+            border: 1px solid var(--line);
+            border-radius: 50%;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle, rgba(201, 160, 92, 0.05), transparent 70%);
+        }
+
+        .compass::before,
+        .compass::after {
+            content: "";
+            position: absolute;
+            border: 1px solid var(--line);
+            border-radius: 50%;
+        }
+
+        .compass::before {
+            inset: 12%;
+        }
+
+        .compass::after {
+            inset: 24%;
+            opacity: 0.6;
+        }
+
+        .compass-marks {
+            position: absolute;
+            inset: 0;
+            animation: rotate 120s linear infinite;
+        }
+
+        @keyframes rotate {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .compass-mark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 1px;
+            height: 50%;
+            background: linear-gradient(to top, transparent, var(--line));
+            transform-origin: bottom center;
+        }
+
+        .compass-center {
+            font-family: 'Cormorant Garamond', serif;
+            font-style: italic;
+            font-size: 0.95rem;
+            text-align: center;
+            color: var(--gold-bright);
+            z-index: 2;
+        }
+
+        .compass-center .lat {
+            display: block;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.65rem;
+            font-style: normal;
+            letter-spacing: 0.2em;
+            margin-top: 0.5rem;
+            color: var(--paper);
+            opacity: 0.5;
+        }
+
+        .compass-dir {
+            position: absolute;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.75rem;
+            letter-spacing: 0.2em;
+            color: var(--gold);
+        }
+
+        .dir-n {
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .dir-s {
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .dir-e {
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .dir-w {
+            left: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .map-section {
+            position: relative;
+            z-index: 1;
+            padding: 3rem 3rem 5rem;
+            background: var(--paper);
+            color: var(--ink);
+        }
+
+        .section-label {
+            font-family: 'DM Mono', monospace;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.25em;
+            color: var(--rust);
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .section-label::before {
+            content: "";
+            width: 30px;
+            height: 1px;
+            background: var(--rust);
+        }
+
+        .section-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: clamp(2.5rem, 5vw, 4rem);
+            font-weight: 500;
+            line-height: 1;
+            margin-bottom: 0.5rem;
+        }
+
+        .section-title em {
+            font-style: italic;
+            color: var(--rust);
+        }
+
+        .section-sub {
+            font-family: 'Noto Serif Khmer', serif;
+            color: var(--jade);
+            font-size: 1.05rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .planner {
+            display: grid;
+            grid-template-columns: 1fr 1.3fr;
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+
+        .itinerary {
+            background: var(--paper-warm);
+            border: 1px solid rgba(42, 31, 18, 0.15);
+            padding: 1.8rem;
+            max-height: 760px;
+            overflow-y: auto;
+        }
+
+        .itinerary::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .itinerary::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .itinerary::-webkit-scrollbar-thumb {
+            background: var(--rust);
+            opacity: 0.5;
+        }
+
+        .day-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid rgba(42, 31, 18, 0.2);
+            padding-bottom: 1rem;
+        }
+
+        .day-tab {
+            font-family: 'DM Mono', monospace;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            padding: 0.6rem 1rem;
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--ink);
+            cursor: pointer;
+            opacity: 0.5;
+            transition: all 0.25s;
+        }
+
+        .day-tab:hover {
+            opacity: 0.8;
+        }
+
+        .day-tab.active {
+            background: var(--ink);
+            color: var(--paper-warm);
+            opacity: 1;
+        }
+
+        .day-content {
+            display: none;
+        }
+
+        .day-content.active {
+            display: block;
+        }
+
+        .day-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.8rem;
+            font-style: italic;
+            color: var(--ink);
+            margin-bottom: 0.3rem;
+        }
+
+        .day-date {
+            font-family: 'DM Mono', monospace;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            color: var(--rust);
+            margin-bottom: 1.2rem;
+        }
+
+        .day-route-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: var(--ink);
+            color: var(--paper-warm);
+            text-decoration: none;
+            padding: 0.7rem 1rem;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.7rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            margin-bottom: 1.5rem;
+            transition: all 0.2s;
+        }
+
+        .day-route-btn:hover {
+            background: var(--rust);
+            transform: translateY(-2px);
+        }
+
+        .day-route-btn::before {
+            content: "→";
+            font-size: 1rem;
+        }
+
+        .stop {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 1rem;
+            padding: 1.2rem 0;
+            border-bottom: 1px dashed rgba(42, 31, 18, 0.2);
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+
+        .stop:hover {
+            background: rgba(139, 58, 31, 0.05);
+            padding-left: 0.5rem;
+        }
+
+        .stop:last-child {
+            border-bottom: none;
+        }
+
+        .stop-num {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--ink);
+            color: var(--paper-warm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.8rem;
+            flex-shrink: 0;
+        }
+
+        .stop-info h4 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--ink);
+            line-height: 1.2;
+            margin-bottom: 0.2rem;
+        }
+
+        .stop-info .time {
+            font-family: 'DM Mono', monospace;
+            font-size: 0.66rem;
+            text-transform: uppercase;
+            letter-spacing: 0.18em;
+            color: var(--rust);
+            margin-bottom: 0.4rem;
+        }
+
+        .stop-info .desc {
+            font-size: 0.95rem;
+            line-height: 1.45;
+            color: rgba(42, 31, 18, 0.75);
+            font-style: italic;
+            margin-bottom: 0.7rem;
+        }
+
+        .stop-actions {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .action-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.62rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            padding: 0.4rem 0.7rem;
+            background: transparent;
+            border: 1px solid var(--ink);
+            color: var(--ink);
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .action-btn:hover {
+            background: var(--ink);
+            color: var(--paper-warm);
+        }
+
+        .action-btn.gmaps {
+            background: var(--rust);
+            color: var(--paper-warm);
+            border-color: var(--rust);
+        }
+
+        .action-btn.gmaps:hover {
+            background: #6b2c18;
+            border-color: #6b2c18;
+        }
+
+        .map-wrap {
+            position: relative;
+            border: 1px solid rgba(42, 31, 18, 0.2);
+            background: var(--paper-warm);
+            height: 760px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .map-toggle {
+            display: flex;
+            border-bottom: 1px solid rgba(42, 31, 18, 0.15);
+            background: var(--paper);
+        }
+
+        .toggle-btn {
+            flex: 1;
+            padding: 0.8rem;
+            background: transparent;
+            border: none;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.7rem;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--ink);
+            cursor: pointer;
+            opacity: 0.5;
+            transition: all 0.2s;
+            border-bottom: 2px solid transparent;
+        }
+
+        .toggle-btn:hover {
+            opacity: 0.8;
+        }
+
+        .toggle-btn.active {
+            opacity: 1;
+            border-bottom-color: var(--rust);
+            color: var(--rust);
+            font-weight: 500;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map,
+        #gmap-frame {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+
+        #map {
+            filter: sepia(0.15) saturate(0.85);
+        }
+
+        #gmap-frame {
+            display: none;
+        }
+
+        .map-corner {
+            position: absolute;
+            bottom: 1rem;
+            left: 1rem;
+            z-index: 500;
+            background: rgba(243, 234, 216, 0.95);
+            padding: 0.7rem 1rem;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.18em;
+            color: var(--ink);
+            border: 1px solid rgba(42, 31, 18, 0.2);
+        }
+
+        .map-corner strong {
+            display: block;
+            font-family: 'Cormorant Garamond', serif;
+            font-style: italic;
+            font-size: 0.95rem;
+            color: var(--rust);
+            text-transform: none;
+            margin-bottom: 0.2rem;
+        }
+
+        .custom-pin {
+            background: var(--ink);
+            color: var(--paper-warm);
+            border-radius: 50%;
+            width: 32px !important;
+            height: 32px !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.75rem;
+            border: 2px solid var(--paper-warm);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .custom-pin:hover {
+            transform: scale(1.15);
+        }
+
+        .leaflet-popup-content-wrapper {
+            background: var(--paper);
+            border-radius: 0;
+            border: 1px solid var(--ink);
+            box-shadow: 4px 4px 0 rgba(42, 31, 18, 0.3);
+        }
+
+        .leaflet-popup-tip {
+            background: var(--paper);
+        }
+
+        .popup-content {
+            font-family: 'Cormorant Garamond', serif;
+            color: var(--ink);
+            padding: 0.3rem;
+            min-width: 220px;
+        }
+
+        .popup-content h3 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 0.3rem;
+            color: var(--rust);
+        }
+
+        .popup-content .meta {
+            font-family: 'DM Mono', monospace;
+            font-size: 0.65rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--ink);
+            opacity: 0.6;
+            margin-bottom: 0.5rem;
+        }
+
+        .popup-content p {
+            font-size: 0.95rem;
+            line-height: 1.45;
+            font-style: italic;
+            margin-bottom: 0.7rem;
+        }
+
+        .popup-actions {
+            display: flex;
+            gap: 0.4rem;
+            margin-top: 0.5rem;
+        }
+
+        .popup-actions a {
+            font-family: 'DM Mono', monospace;
+            font-size: 0.6rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            text-decoration: none;
+            padding: 0.4rem 0.6rem;
+            background: var(--rust);
+            color: var(--paper);
+            transition: background 0.2s;
+        }
+
+        .popup-actions a:hover {
+            background: #6b2c18;
+        }
+
+        .popup-actions a.alt {
+            background: transparent;
+            color: var(--ink);
+            border: 1px solid var(--ink);
+        }
+
+        .popup-actions a.alt:hover {
+            background: var(--ink);
+            color: var(--paper);
+        }
+
+        footer {
+            background: var(--bg);
+            padding: 3rem;
+            border-top: 1px solid var(--line);
+            text-align: center;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.7rem;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            opacity: 0.5;
+        }
+
+        footer em {
+            font-family: 'Cormorant Garamond', serif;
+            font-style: italic;
+            font-size: 1rem;
+            text-transform: none;
+            letter-spacing: 0;
+            color: var(--gold-bright);
+            display: block;
+            margin-top: 0.5rem;
+            opacity: 1;
+        }
+
+        @media (max-width: 900px) {
+            header {
+                padding: 1rem 1.5rem;
+                flex-direction: column;
+                gap: 1rem;
+            }
+
+            nav {
+                gap: 1rem;
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+
+            .hero {
+                grid-template-columns: 1fr;
+                padding: 3rem 1.5rem;
+                gap: 2rem;
+            }
+
+            .hero-visual {
+                max-width: 280px;
+                margin: 0 auto;
+            }
+
+            .map-section {
+                padding: 3rem 1.5rem;
+            }
+
+            .planner {
+                grid-template-columns: 1fr;
+            }
+
+            .map-wrap {
+                height: 500px;
+            }
+
+            .itinerary {
+                max-height: none;
+            }
+
+            .hero-meta {
+                gap: 1.5rem;
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="logo">SIEM REAP <span>· trip atlas</span></div>
+        <nav>
+            <a href="#plan">Plan</a>
+            <a href="https://www.google.com/maps/place/Siem+Reap,+Cambodia" target="_blank">Open in Google Maps ↗</a>
+        </nav>
+    </header>
+
+    <section class="hero">
+        <div class="hero-text">
+            <h1>The Kingdom <em>of Stone & Sun</em></h1>
+            <div class="kh-title">ដំណើរកម្សាន្តទៅសៀមរាប · ៣ ថ្ងៃ ៧ នាក់</div>
+            <p>Click any stop to view it on Google Maps — get directions, see street view, and plan your route.</p>
+            <div class="hero-meta">
+                <span>Days<strong>3</strong></span>
+                <span>Stops<strong>15</strong></span>
+                <span>Travelers<strong>7</strong></span>
+                <span>Budget<strong>$1,715</strong></span>
+            </div>
+        </div>
+        <div class="hero-visual">
+            <div class="compass">
+                <div class="compass-marks" id="compassMarks"></div>
+                <div class="compass-dir dir-n">N</div>
+                <div class="compass-dir dir-s">S</div>
+                <div class="compass-dir dir-e">E</div>
+                <div class="compass-dir dir-w">W</div>
+                <div class="compass-center">
+                    Siem Reap<span class="lat">13.36°N · 103.86°E</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="map-section" id="plan">
+        <div class="section-label">Chapter 01 · The Atlas</div>
+        <h2 class="section-title">Plan your <em>passage</em></h2>
+        <div class="section-sub">ចុចលើកន្លែងនីមួយៗដើម្បីមើលនៅ Google Maps</div>
+
+        <div class="planner">
+            <aside class="itinerary">
+                <div class="day-tabs">
+                    <button class="day-tab active" data-day="1">Day 01</button>
+                    <button class="day-tab" data-day="2">Day 02</button>
+                    <button class="day-tab" data-day="3">Day 03</button>
+                </div>
+
+                <!-- DAY 1 -->
+                <div class="day-content active" data-day="1">
+                    <h3 class="day-title">Arrival & First Light</h3>
+                    <div class="day-date">— Hotel · Old Market · Sunset · Pub Street —</div>
+                    <a class="day-route-btn" id="day1-route" target="_blank">View Day 1 Full Route in Google Maps</a>
+
+                    <div class="stop" data-id="1">
+                        <div class="stop-num">01</div>
+                        <div class="stop-info">
+                            <h4>Tara Angkor Hotel</h4>
+                            <div class="time">14:00 · Check-in</div>
+                            <div class="desc">សណ្ឋាគារ ៤ ផ្កាយ — pool, breakfast, near Angkor.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Tara+Angkor+Hotel+Siem+Reap"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&destination=Tara+Angkor+Hotel+Siem+Reap"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stop" data-id="2">
+                        <div class="stop-num">02</div>
+                        <div class="stop-info">
+                            <h4>Old Market (Phsar Chas)</h4>
+                            <div class="time">15:30 · Shopping</div>
+                            <div class="desc">ផ្សារចាស់ — local crafts, silk, spices, souvenirs.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Phsar+Chas+Old+Market+Siem+Reap"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&origin=Tara+Angkor+Hotel+Siem+Reap&destination=Phsar+Chas+Old+Market+Siem+Reap"
+                                    target="_blank">🧭 From Hotel</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stop" data-id="3">
+                        <div class="stop-num">03</div>
+                        <div class="stop-info">
+                            <h4>Phnom Bakheng — Sunset</h4>
+                            <div class="time">17:30 · Sunset</div>
+                            <div class="desc">ភ្នំបាខែង — climb the hill for the most famous sunset.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Phnom+Bakheng+Siem+Reap"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&origin=Phsar+Chas+Old+Market+Siem+Reap&destination=Phnom+Bakheng+Siem+Reap"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stop" data-id="4">
+                        <div class="stop-num">04</div>
+                        <div class="stop-info">
+                            <h4>Mealea Watbo Restaurant</h4>
+                            <div class="time">19:30 · Dinner</div>
+                            <div class="desc">មាលា វត្តបូ — Khmer fine dining, garden setting.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Mealea+Watbo+Siem+Reap"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&origin=Phnom+Bakheng+Siem+Reap&destination=Mealea+Watbo+Siem+Reap"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stop" data-id="5">
+                        <div class="stop-num">05</div>
+                        <div class="stop-info">
+                            <h4>Pub Street & Night Market</h4>
+                            <div class="time">21:00 · Nightlife</div>
+                            <div class="desc">ផ្លូវបារ — neon lights, street food, lively nightlife.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Pub+Street+Siem+Reap"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&origin=Mealea+Watbo+Siem+Reap&destination=Pub+Street+Siem+Reap"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DAY 2 -->
+                <div class="day-content" data-day="2">
+                    <h3 class="day-title">Sunrise Over Angkor</h3>
+                    <div class="day-date">— Angkor Wat · Bayon · Ta Prohm · Phare —</div>
+                    <a class="day-route-btn" id="day2-route" target="_blank">View Day 2 Full Route in Google Maps</a>
+
+                    <div class="stop" data-id="6">
+                        <div class="stop-num">06</div>
+                        <div class="stop-info">
+                            <h4>Angkor Wat — Sunrise</h4>
+                            <div class="time">04:30 · Pre-dawn</div>
+                            <div class="desc">អង្គរវត្ត — iconic sunrise reflection in the lotus moat.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Angkor+Wat" target="_blank">📍
+                                    Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&destination=Angkor+Wat"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stop" data-id="7">
+                        <div class="stop-num">07</div>
+                        <div class="stop-info">
+                            <h4>Bayon Temple</h4>
+                            <div class="time">09:00 · Morning</div>
+                            <div class="desc">បាយ័ន — 216 enigmatic stone faces in Angkor Thom.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Bayon+Temple+Angkor"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&origin=Angkor+Wat&destination=Bayon+Temple+Angkor"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stop" data-id="8">
+                        <div class="stop-num">08</div>
+                        <div class="stop-info">
+                            <h4>Baphuon & Elephant Terrace</h4>
+                            <div class="time">10:30 · Late morning</div>
+                            <div class="desc">បាភួន — 11th-century temple-mountain.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Baphuon+Temple+Angkor"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&origin=Bayon+Temple+Angkor&destination=Baphuon+Temple+Angkor"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stop" data-id="9">
+                        <div class="stop-num">09</div>
+                        <div class="stop-info">
+                            <h4>Ta Prohm Temple</h4>
+                            <div class="time">14:30 · Afternoon</div>
+                            <div class="desc">តាព្រហ្ម — Tomb Raider temple, swallowed by jungle.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Ta+Prohm+Temple+Angkor"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&origin=Baphuon+Temple+Angkor&destination=Ta+Prohm+Temple+Angkor"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stop" data-id="10">
+                        <div class="stop-num">10</div>
+                        <div class="stop-info">
+                            <h4>Wild — Spring Roll Bar</h4>
+                            <div class="time">19:00 · Dinner</div>
+                            <div class="desc">Wild — creative spring rolls, craft cocktails.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Wild+Restaurant+Siem+Reap"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&destination=Wild+Restaurant+Siem+Reap"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stop" data-id="11">
+                        <div class="stop-num">11</div>
+                        <div class="stop-info">
+                            <h4>Phare, The Cambodian Circus</h4>
+                            <div class="time">20:00 · Show</div>
+                            <div class="desc">ផារ៍ Circus — acrobatics, music, storytelling.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Phare+Cambodian+Circus+Siem+Reap"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&origin=Wild+Restaurant+Siem+Reap&destination=Phare+Cambodian+Circus+Siem+Reap"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DAY 3 -->
+                <div class="day-content" data-day="3">
+                    <h3 class="day-title">Floating Worlds & Farewell</h3>
+                    <div class="day-date">— Tonle Sap · Wat Damnak · Farewell —</div>
+                    <a class="day-route-btn" id="day3-route" target="_blank">View Day 3 Full Route in Google Maps</a>
+
+                    <div class="stop" data-id="12">
+                        <div class="stop-num">12</div>
+                        <div class="stop-info">
+                            <h4>Kampong Phluk Floating Village</h4>
+                            <div class="time">09:00 · Half-day boat trip</div>
+                            <div class="desc">ភូមិកំពង់ភ្លុក — stilt houses on Tonle Sap.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Kampong+Phluk+Floating+Village"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&destination=Kampong+Phluk+Floating+Village"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stop" data-id="13">
+                        <div class="stop-num">13</div>
+                        <div class="stop-info">
+                            <h4>Angkor Night Market</h4>
+                            <div class="time">16:00 · Souvenir shopping</div>
+                            <div class="desc">ផ្សារយប់ — last chance for crafts and gifts.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Angkor+Night+Market+Siem+Reap"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&origin=Kampong+Phluk+Floating+Village&destination=Angkor+Night+Market+Siem+Reap"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stop" data-id="14">
+                        <div class="stop-num">14</div>
+                        <div class="stop-info">
+                            <h4>Wat Damnak Pagoda</h4>
+                            <div class="time">17:30 · Quiet visit</div>
+                            <div class="desc">វត្តដំណាក់ — peaceful pagoda, traditional architecture.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Wat+Damnak+Siem+Reap"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&origin=Angkor+Night+Market+Siem+Reap&destination=Wat+Damnak+Siem+Reap"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stop" data-id="15">
+                        <div class="stop-num">15</div>
+                        <div class="stop-info">
+                            <h4>Old Maison Eatery — Farewell Dinner</h4>
+                            <div class="time">19:00 · Dinner</div>
+                            <div class="desc">Old Maison — French-Khmer fusion farewell meal.</div>
+                            <div class="stop-actions">
+                                <a class="action-btn gmaps"
+                                    href="https://www.google.com/maps/search/?api=1&query=Old+Maison+Eatery+Siem+Reap"
+                                    target="_blank">📍 Google Maps</a>
+                                <a class="action-btn"
+                                    href="https://www.google.com/maps/dir/?api=1&origin=Wat+Damnak+Siem+Reap&destination=Old+Maison+Eatery+Siem+Reap"
+                                    target="_blank">🧭 Directions</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <div class="map-wrap">
+                <div class="map-toggle">
+                    <button class="toggle-btn active" data-view="leaflet">Atlas View</button>
+                    <button class="toggle-btn" data-view="gmaps">Google Maps Embed</button>
+                </div>
+                <div class="map-container">
+                    <div id="map"></div>
+                    <iframe id="gmap-frame" allowfullscreen loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"></iframe>
+                    <div class="map-corner">
+                        <strong>The Atlas</strong>
+                        Click pins · or click stops on the left
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        Made with care · Bayon · Angkor · Tonle Sap
+        <em>"In Siem Reap, the past has never quite ended."</em>
+    </footer>
+
+    <script>
+        // Compass marks
+        const marks = document.getElementById('compassMarks');
+        for (let i = 0; i < 60; i++) {
+            const m = document.createElement('div');
+            m.className = 'compass-mark';
+            m.style.transform = `translate(-50%, -100%) rotate(${i * 6}deg)`;
+            m.style.opacity = i % 5 === 0 ? '0.6' : '0.2';
+            m.style.height = i % 5 === 0 ? '50%' : '47%';
+            marks.appendChild(m);
+        }
+
+        // Locations data
+        const locations = [
+            { id: 1, day: 1, name: "Tara Angkor Hotel", lat: 13.3738, lng: 103.8606, desc: "4-star hotel · pool · breakfast", time: "14:00", gquery: "Tara+Angkor+Hotel+Siem+Reap" },
+            { id: 2, day: 1, name: "Old Market (Phsar Chas)", lat: 13.3528, lng: 103.8556, desc: "Local crafts and souvenirs", time: "15:30", gquery: "Phsar+Chas+Old+Market+Siem+Reap" },
+            { id: 3, day: 1, name: "Phnom Bakheng", lat: 13.4248, lng: 103.8569, desc: "Sunset hilltop temple", time: "17:30", gquery: "Phnom+Bakheng+Siem+Reap" },
+            { id: 4, day: 1, name: "Mealea Watbo", lat: 13.352948, lng: 103.86278, desc: "Khmer fine dining garden", time: "19:30", gquery: "Mealea+Watbo+Siem+Reap" },
+            { id: 5, day: 1, name: "Pub Street", lat: 13.3548, lng: 103.8547, desc: "Nightlife and street food", time: "21:00", gquery: "Pub+Street+Siem+Reap" },
+            { id: 6, day: 2, name: "Angkor Wat", lat: 13.4124693, lng: 103.8669857, desc: "Sunrise over the grand temple", time: "04:30", gquery: "Angkor+Wat" },
+            { id: 7, day: 2, name: "Bayon Temple", lat: 13.4412831, lng: 103.85890359999999, desc: "216 stone faces", time: "09:00", gquery: "Bayon+Temple+Angkor" },
+            { id: 8, day: 2, name: "Baphuon Temple", lat: 13.443882, lng: 103.856214, desc: "11th-century temple-mountain", time: "10:30", gquery: "Baphuon+Temple+Angkor" },
+            { id: 9, day: 2, name: "Ta Prohm Temple", lat: 13.4347941, lng: 103.88930409999999, desc: "Roots devouring stone", time: "14:30", gquery: "Ta+Prohm+Temple+Angkor" },
+            { id: 10, day: 2, name: "Wild Restaurant", lat: 13.3515812, lng: 103.85462199999999, desc: "Inventive rolls & cocktails", time: "19:00", gquery: "Wild+Restaurant+Siem+Reap" },
+            { id: 11, day: 2, name: "Phare Circus", lat: 13.3538811, lng: 103.8392442, desc: "Acrobatics under the big top", time: "20:00", gquery: "Phare+Cambodian+Circus+Siem+Reap" },
+            { id: 12, day: 3, name: "Kampong Phluk Floating Village", lat: 13.1772, lng: 103.9712, desc: "Stilt houses on Tonle Sap", time: "09:00", gquery: "Kampong+Phluk+Floating+Village" },
+            { id: 13, day: 3, name: "Angkor Night Market", lat: 13.3548, lng: 103.8530, desc: "Last-chance shopping", time: "16:00", gquery: "Angkor+Night+Market+Siem+Reap" },
+            { id: 14, day: 3, name: "Wat Damnak Pagoda", lat: 13.3505, lng: 103.8580, desc: "Peaceful pagoda visit", time: "17:30", gquery: "Wat+Damnak+Siem+Reap" },
+            { id: 15, day: 3, name: "Old Maison Eatery", lat: 13.349778, lng: 103.85518959999999, desc: "Farewell French-Khmer fusion", time: "19:00", gquery: "Old+Maison+Eatery+Siem+Reap" }
+        ];
+
+        // LEAFLET MAP
+        const map = L.map('map', {
+            zoomControl: true,
+            scrollWheelZoom: false
+        }).setView([13.385, 103.865], 12);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap',
+            maxZoom: 18
+        }).addTo(map);
+
+        function makeIcon(num) {
+            return L.divIcon({
+                className: '',
+                html: `<div class="custom-pin">${String(num).padStart(2, '0')}</div>`,
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
+        }
+
+        const markers = {};
+        locations.forEach(loc => {
+            const marker = L.marker([loc.lat, loc.lng], { icon: makeIcon(loc.id) }).addTo(map);
+            marker.bindPopup(`
+    <div class="popup-content">
+      <h3>${loc.name}</h3>
+      <div class="meta">Day ${loc.day} · ${loc.time}</div>
+      <p>${loc.desc}</p>
+      <div class="popup-actions">
+        <a href="https://www.google.com/maps/search/?api=1&query=${loc.gquery}" target="_blank">Google Maps</a>
+        <a class="alt" href="https://www.google.com/maps/dir/?api=1&destination=${loc.gquery}" target="_blank">Directions</a>
+      </div>
+    </div>
+  `, { maxWidth: 280 });
+            markers[loc.id] = marker;
+        });
+
+        // GOOGLE MAPS DAY ROUTES
+        function buildDayRoute(day) {
+            const dayLocs = locations.filter(l => l.day === day);
+            const origin = encodeURIComponent(dayLocs[0].gquery);
+            const destination = encodeURIComponent(dayLocs[dayLocs.length - 1].gquery);
+            const waypoints = dayLocs.slice(1, -1).map(l => encodeURIComponent(l.gquery)).join('|');
+            return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&waypoints=${waypoints}&travelmode=driving`;
+        }
+
+        document.getElementById('day1-route').href = buildDayRoute(1);
+        document.getElementById('day2-route').href = buildDayRoute(2);
+        document.getElementById('day3-route').href = buildDayRoute(3);
+
+        // DAY TABS
+        const tabs = document.querySelectorAll('.day-tab');
+        const contents = document.querySelectorAll('.day-content');
+        let currentDay = 1;
+
+        function showDay(day) {
+            currentDay = Number(day);
+            tabs.forEach(t => t.classList.toggle('active', t.dataset.day === String(day)));
+            contents.forEach(c => c.classList.toggle('active', c.dataset.day === String(day)));
+
+            const dayLocs = locations.filter(l => l.day === Number(day));
+            const bounds = L.latLngBounds(dayLocs.map(l => [l.lat, l.lng]));
+
+            if (window._route) map.removeLayer(window._route);
+            window._route = L.polyline(dayLocs.map(l => [l.lat, l.lng]), {
+                color: '#8b3a1f',
+                weight: 2,
+                opacity: 0.6,
+                dashArray: '6, 8'
+            }).addTo(map);
+
+            map.fitBounds(bounds, { padding: [60, 60] });
+
+            if (currentView === 'gmaps') updateGmapsView();
+        }
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => showDay(tab.dataset.day));
+        });
+
+        // MAP VIEW TOGGLE
+        let currentView = 'leaflet';
+        const toggleBtns = document.querySelectorAll('.toggle-btn');
+        const leafletMap = document.getElementById('map');
+        const gmapFrame = document.getElementById('gmap-frame');
+
+        function updateGmapsView() {
+            const dayLocs = locations.filter(l => l.day === currentDay);
+            // Use OpenStreetMap-style embed with Google Maps via simple search
+            const center = `${dayLocs[0].lat},${dayLocs[0].lng}`;
+            // Calculate bounding box
+            const lats = dayLocs.map(l => l.lat);
+            const lngs = dayLocs.map(l => l.lng);
+            const minLat = Math.min(...lats) - 0.02;
+            const maxLat = Math.max(...lats) + 0.02;
+            const minLng = Math.min(...lngs) - 0.02;
+            const maxLng = Math.max(...lngs) + 0.02;
+            const bbox = `${minLng},${minLat},${maxLng},${maxLat}`;
+            // Use Google Maps embed showing the area
+            gmapFrame.src = `https://maps.google.com/maps?q=${center}&hl=en&z=12&output=embed`;
+        }
+
+        toggleBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentView = btn.dataset.view;
+                toggleBtns.forEach(b => b.classList.toggle('active', b === btn));
+
+                if (currentView === 'leaflet') {
+                    leafletMap.style.display = 'block';
+                    gmapFrame.style.display = 'none';
+                    setTimeout(() => map.invalidateSize(), 100);
+                } else {
+                    leafletMap.style.display = 'none';
+                    gmapFrame.style.display = 'block';
+                    updateGmapsView();
+                }
+            });
+        });
+
+        // STOP CLICK
+        document.querySelectorAll('.stop').forEach(stop => {
+            stop.addEventListener('click', (e) => {
+                if (e.target.closest('a')) return;
+                const id = Number(stop.dataset.id);
+                const loc = locations.find(l => l.id === id);
+                if (loc && markers[id]) {
+                    if (currentView !== 'leaflet') {
+                        document.querySelector('.toggle-btn[data-view="leaflet"]').click();
+                    }
+                    map.setView([loc.lat, loc.lng], 15, { animate: true });
+                    markers[id].openPopup();
+                }
+            });
+        });
+
+        setTimeout(() => showDay(1), 100);
+
+        document.querySelectorAll('nav a[href^="#"]').forEach(a => {
+            a.addEventListener('click', e => {
+                e.preventDefault();
+                const target = document.querySelector(a.getAttribute('href'));
+                if (target) target.scrollIntoView({ behavior: 'smooth' });
+            });
+        });
+    </script>
+
+</body>
+
+</html>
